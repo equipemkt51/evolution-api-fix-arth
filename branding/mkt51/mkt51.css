@@ -1,0 +1,60 @@
+/*
+ * Camada visual MKT51 sobre o Evolution Manager compilado.
+ * So cores, logo e detalhes: nenhuma regra muda layout ou comportamento.
+ * Fonte deste arquivo: branding/mkt51/mkt51.css (copiado por scripts/apply-mkt51-branding.js).
+ * Verde da marca: #2E9A36. Status "conectado" continua no verde do Tailwind (badge translucido).
+ */
+
+:root {
+  --mkt51-green: #2e9a36;
+  --primary: #26852d;
+  --primary-foreground: #ffffff;
+  --ring: rgb(46 154 54 / 0.55);
+  --sidebar-primary: #26852d;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-ring: rgb(46 154 54 / 0.55);
+  --sidebar-accent: #eef5ee;
+  --sidebar-accent-foreground: #14301a;
+}
+
+.dark {
+  --background: #0b0f0c;
+  --card: #0f1410;
+  --popover: #0f1410;
+  --secondary: #18201a;
+  --muted: #18201a;
+  --accent: #1a241c;
+  --border: #223026;
+  --input: #2a3a2e;
+  --primary: #2e9a36;
+  --primary-foreground: #04100a;
+  --ring: rgb(46 154 54 / 0.6);
+  --sidebar: #0e1410;
+  --sidebar-border: #1c271f;
+  --sidebar-accent: #172119;
+  --sidebar-primary: #2e9a36;
+  --sidebar-primary-foreground: #04100a;
+  --sidebar-ring: rgb(46 154 54 / 0.6);
+}
+
+/* Logos: o arquivo da marca tem a lampada alta, entao precisa de mais altura que o logo antigo */
+img[alt='Evolution API'],
+img[alt='Evolution API Logo'],
+img[alt='Evolution Manager Logo'] {
+  height: 2.75rem;
+  width: auto;
+}
+
+/* Tela de login: logo em destaque */
+img.mb-3[alt='Evolution API'] {
+  height: 4.5rem;
+  margin-bottom: 1.25rem;
+}
+
+::selection {
+  background: rgb(46 154 54 / 0.35);
+}
+
+.dark ::-webkit-scrollbar-thumb {
+  background-color: #26352a;
+}
