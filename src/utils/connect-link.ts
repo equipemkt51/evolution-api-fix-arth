@@ -1,7 +1,7 @@
 // Link de conexao do cliente: token assinado por instancia, valido por 24 h.
 // Formato do token: "<exp>.<assinatura>", exp em segundos, assinatura = HMAC-SHA256
 // de "<instancia>.<exp>" em base64url (22 caracteres). Sem estado no servidor.
-import { createHash, createHmac, timingSafeEqual } from 'crypto';
+import { createHash, createHmac, scryptSync, timingSafeEqual } from 'crypto';
 
 export const CONNECT_LINK_TTL_MS = 24 * 60 * 60 * 1000;
 
@@ -9,6 +9,11 @@ export const CONNECT_LINK_TTL_MS = 24 * 60 * 60 * 1000;
 // com elas o segredo derivado seria publico, entao o link fica desligado.
 const PUBLIC_API_KEYS = ['BQYHJGJHJ', '429683C4C977415CAAFCCE10F7D57E11'];
 const SECRET_LABEL = 'mkt51-connect-link-v1';
+// Quem tem um link pode testar palpites do segredo fora do servidor:
+// scrypt deixa cada palpite caro e chave curta desliga o link.
+const MIN_SECRET_LENGTH = 16;
+const SCRYPT_PARAMS = { N: 16384, r: 8, p: 1 };
+const derivedSecrets = new Map<string, string>();
 const TOKEN_RE = /^(\d{1,12})\.([A-Za-z0-9_-]{22})$/;
 
 const MSG_INVALID = 'Link inválido. Peça um novo à MKT51.';
@@ -19,13 +24,17 @@ const MSG_WRONG_PASSWORD = 'Senha incorreta.';
 type Env = Record<string, string | undefined>;
 
 export function getConnectLinkSecret(env: Env): string | null {
-  const explicit = env.CONNECT_LINK_SECRET;
-  if (explicit) return explicit;
+  // CONNECT_LINK_SECRET definido e curto desliga o link (nao cai para a chave da API).
+  const source = env.CONNECT_LINK_SECRET || env.AUTHENTICATION_API_KEY;
+  if (!source || source.length < MIN_SECRET_LENGTH) return null;
+  if (!env.CONNECT_LINK_SECRET && PUBLIC_API_KEYS.includes(source)) return null;
 
-  const apiKey = env.AUTHENTICATION_API_KEY;
-  if (!apiKey || PUBLIC_API_KEYS.includes(apiKey)) return null;
-
-  return createHmac('sha256', apiKey).update(SECRET_LABEL).digest('hex');
+  let secret = derivedSecrets.get(source);
+  if (!secret) {
+    secret = scryptSync(source, SECRET_LABEL, 32, SCRYPT_PARAMS).toString('hex');
+    derivedSecrets.set(source, secret);
+  }
+  return secret;
 }
 
 function sign(instance: string, exp: number, secret: string): string {
@@ -73,19 +82,32 @@ export function decideAccess(
   input: { instance: string; token?: unknown; password?: unknown },
   env: Env,
   now: number = Date.now(),
-): { ok: true } | { ok: false; error: string } {
+): { ok: true } | { ok: false; error: string; countsAsFailure: boolean } {
   if (input.token) {
     const secret = getConnectLinkSecret(env);
-    if (!secret) return { ok: false, error: MSG_INVALID };
+    if (!secret) return { ok: false, error: MSG_INVALID, countsAsFailure: true };
     const result = verifyConnectToken(input.instance, input.token, secret, now);
     if (result === 'ok') return { ok: true };
-    return { ok: false, error: result === 'expired' ? MSG_EXPIRED : MSG_INVALID };
+    // Link vencido mas assinado certo nao e palpite: reabrir nao bloqueia a internet de ninguem.
+    if (result === 'expired') return { ok: false, error: MSG_EXPIRED, countsAsFailure: false };
+    return { ok: false, error: MSG_INVALID, countsAsFailure: true };
   }
 
   const password = env.CONNECT_PAGE_PASSWORD;
-  if (!password) return { ok: false, error: MSG_LINK_ONLY };
-  if (!safeEqual(input.password, password)) return { ok: false, error: MSG_WRONG_PASSWORD };
+  if (!password) return { ok: false, error: MSG_LINK_ONLY, countsAsFailure: true };
+  if (!safeEqual(input.password, password)) return { ok: false, error: MSG_WRONG_PASSWORD, countsAsFailure: true };
   return { ok: true };
+}
+
+const digits = (v: unknown) => String(v ?? '').replace(/\D/g, '');
+
+// Numero para pedir codigo de pareamento. No modo QR nao usa o numero salvo:
+// com numero o Baileys pede codigo, atrasa o QR e avisa o celular do cliente.
+export function pickStartNumber(mode: unknown, bodyNumber: unknown, savedNumber: unknown): string | null {
+  const typed = digits(bodyNumber);
+  if (typed) return typed;
+  if (mode === 'qr') return null;
+  return digits(savedNumber) || null;
 }
 
 // Atras do Traefik, sem "trust proxy", req.ip e o IP do proxy para todo mundo.

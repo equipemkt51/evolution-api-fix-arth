@@ -1,3 +1,4 @@
+import { scryptSync } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
@@ -8,10 +9,12 @@ import {
   createConnectToken,
   decideAccess,
   getConnectLinkSecret,
+  pickStartNumber,
   verifyConnectToken,
 } from '../src/utils/connect-link';
 
 const S = 'segredo-teste';
+const KEY = 'chave-de-teste-com-32-caracteres';
 const NOW = 1_800_000_000_000;
 
 describe('token do link', () => {
@@ -71,14 +74,29 @@ describe('token do link', () => {
 });
 
 describe('segredo do link', () => {
+  const OTHER = 'outra-chave-longa-para-o-segredo';
+
   test('CONNECT_LINK_SECRET ganha da chave da API', () => {
-    assert.equal(getConnectLinkSecret({ CONNECT_LINK_SECRET: 'meu', AUTHENTICATION_API_KEY: 'abc' }), 'meu');
+    const both = getConnectLinkSecret({ CONNECT_LINK_SECRET: OTHER, AUTHENTICATION_API_KEY: KEY });
+    assert.equal(both, getConnectLinkSecret({ CONNECT_LINK_SECRET: OTHER }));
+    assert.notEqual(both, getConnectLinkSecret({ AUTHENTICATION_API_KEY: KEY }));
   });
 
-  test('deriva da chave da API sem expor a chave', () => {
-    const secret = getConnectLinkSecret({ AUTHENTICATION_API_KEY: 'abc' });
-    assert.match(secret, /^[0-9a-f]{64}$/);
-    assert.notEqual(secret, 'abc');
+  test('deriva com scrypt, caro de adivinhar fora do servidor', () => {
+    const secret = getConnectLinkSecret({ AUTHENTICATION_API_KEY: KEY });
+    const expected = scryptSync(KEY, 'mkt51-connect-link-v1', 32, { N: 16384, r: 8, p: 1 }).toString('hex');
+    assert.equal(secret, expected);
+    assert.notEqual(secret, KEY);
+  });
+
+  test('chave curta desliga o link', () => {
+    assert.equal(getConnectLinkSecret({ AUTHENTICATION_API_KEY: 'abc' }), null);
+    assert.equal(getConnectLinkSecret({ AUTHENTICATION_API_KEY: 'a'.repeat(15) }), null);
+    assert.match(getConnectLinkSecret({ AUTHENTICATION_API_KEY: 'a'.repeat(16) }), /^[0-9a-f]{64}$/);
+  });
+
+  test('CONNECT_LINK_SECRET curto desliga mesmo com chave boa', () => {
+    assert.equal(getConnectLinkSecret({ CONNECT_LINK_SECRET: 'curto', AUTHENTICATION_API_KEY: KEY }), null);
   });
 
   test('chaves públicas ou ausentes desligam o link', () => {
@@ -90,7 +108,7 @@ describe('segredo do link', () => {
 });
 
 describe('decisão de acesso', () => {
-  const env = { AUTHENTICATION_API_KEY: 'k' };
+  const env = { AUTHENTICATION_API_KEY: KEY };
   const secret = getConnectLinkSecret(env);
 
   test('link válido entra', () => {
@@ -103,6 +121,7 @@ describe('decisão de acesso', () => {
     assert.deepEqual(decideAccess({ instance: 'Loja', token }, env, expiresAt + 1), {
       ok: false,
       error: 'Este link expirou. Peça um novo à MKT51.',
+      countsAsFailure: false,
     });
   });
 
@@ -110,6 +129,7 @@ describe('decisão de acesso', () => {
     assert.deepEqual(decideAccess({ instance: 'Loja', password: 'Scale@2026' }, env, NOW), {
       ok: false,
       error: 'Acesso só pelo link enviado pela MKT51.',
+      countsAsFailure: true,
     });
   });
 
@@ -119,6 +139,7 @@ describe('decisão de acesso', () => {
     assert.deepEqual(decideAccess({ instance: 'Loja', password: 'y' }, withPassword, NOW), {
       ok: false,
       error: 'Senha incorreta.',
+      countsAsFailure: true,
     });
   });
 
@@ -127,7 +148,40 @@ describe('decisão de acesso', () => {
     assert.deepEqual(decideAccess({ instance: 'Loja', token }, {}, NOW), {
       ok: false,
       error: 'Link inválido. Peça um novo à MKT51.',
+      countsAsFailure: true,
     });
+  });
+
+  test('link adulterado conta como tentativa errada', () => {
+    const { token } = createConnectToken('Loja', secret, NOW);
+    assert.deepEqual(decideAccess({ instance: 'Outra', token }, env, NOW), {
+      ok: false,
+      error: 'Link inválido. Peça um novo à MKT51.',
+      countsAsFailure: true,
+    });
+  });
+});
+
+describe('número usado para conectar', () => {
+  test('QR não usa o número salvo (não pede código de pareamento)', () => {
+    assert.equal(pickStartNumber('qr', '', '5522999999999'), null);
+  });
+
+  test('código usa o número digitado', () => {
+    assert.equal(pickStartNumber('code', '(22) 98888-7777', '5522999999999'), '22988887777');
+  });
+
+  test('código sem número digitado usa o salvo', () => {
+    assert.equal(pickStartNumber('code', '', '+55 22 99999-9999'), '5522999999999');
+  });
+
+  test('sem número nenhum fica null', () => {
+    assert.equal(pickStartNumber('code', '', ''), null);
+    assert.equal(pickStartNumber('qr', undefined, undefined), null);
+  });
+
+  test('pedido sem modo segue como antes (código)', () => {
+    assert.equal(pickStartNumber(undefined, '', '5522999999999'), '5522999999999');
   });
 });
 

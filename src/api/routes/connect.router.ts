@@ -5,6 +5,7 @@ import {
   createConnectToken,
   decideAccess,
   getConnectLinkSecret,
+  pickStartNumber,
   safeEqual,
 } from '@utils/connect-link';
 import { NextFunction, Request, Response, Router } from 'express';
@@ -52,7 +53,7 @@ function checkAccess(req: Request, res: Response, next: NextFunction) {
   const instance = resolveInstanceName(String(req.body?.instance ?? ''));
   const decision = decideAccess({ instance, token: req.body?.t, password: req.body?.password }, process.env);
   if (decision.ok === false) {
-    registerFail(ip);
+    if (decision.countsAsFailure) registerFail(ip);
     return res.status(401).json({ error: decision.error });
   }
 
@@ -129,10 +130,8 @@ export class ConnectRouter {
       const { name, instance } = found;
 
       try {
-        const number =
-          String(req.body?.number ?? '').replace(/\D/g, '') ||
-          String(instance?.number ?? '').replace(/\D/g, '') ||
-          null;
+        const mode = req.body?.mode;
+        const number = pickStartNumber(mode, req.body?.number, instance?.number);
         const state = instance?.connectionStatus?.state;
 
         if (state === 'open') return res.json(payload(instance));
@@ -145,6 +144,8 @@ export class ConnectRouter {
             await new Promise((r) => setTimeout(r, 3000));
           }
         } else {
+          // So QR: esquece o numero de um pedido de codigo anterior (fica na memoria da instancia).
+          if (mode === 'qr' && !number) instance.phoneNumber = null;
           await instanceController.connectToWhatsapp({ instanceName: name, number });
         }
 

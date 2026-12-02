@@ -180,7 +180,7 @@ $('start').onclick = async () => {
   $('start').disabled = true; $('start').textContent = startLabel(); say('Gerando, aguarde…');
   seenConnecting = false;
   try {
-    render(await api('start', { number: mode === 'code' && !hasNumber ? full : '' }));
+    render(await api('start', { number: mode === 'code' && !hasNumber ? full : '', mode }));
     say(''); poll();
   } catch (e) { say(e.message, 'err'); }
   $('start').disabled = false;
