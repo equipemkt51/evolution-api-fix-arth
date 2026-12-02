@@ -1,0 +1,147 @@
+import assert from 'node:assert/strict';
+import { describe, test } from 'node:test';
+
+import {
+  CONNECT_LINK_TTL_MS,
+  connectLinkBase,
+  createConnectToken,
+  decideAccess,
+  getConnectLinkSecret,
+  verifyConnectToken,
+} from '../src/utils/connect-link';
+
+const S = 'segredo-teste';
+const NOW = 1_800_000_000_000;
+
+describe('token do link', () => {
+  test('aceita link válido', () => {
+    const { token } = createConnectToken('Loja', S, NOW);
+    assert.equal(verifyConnectToken('Loja', token, S, NOW), 'ok');
+  });
+
+  test('vale 24 horas', () => {
+    const { expiresAt } = createConnectToken('Loja', S, NOW);
+    assert.equal(CONNECT_LINK_TTL_MS, 24 * 60 * 60 * 1000);
+    assert.ok(expiresAt - NOW >= CONNECT_LINK_TTL_MS - 1000);
+    assert.ok(expiresAt - NOW <= CONNECT_LINK_TTL_MS);
+  });
+
+  test('recusa assinatura alterada', () => {
+    const { token } = createConnectToken('Loja', S, NOW);
+    const last = token.slice(-1);
+    const tampered = token.slice(0, -1) + (last === 'A' ? 'B' : 'A');
+    assert.equal(verifyConnectToken('Loja', tampered, S, NOW), 'invalid');
+  });
+
+  test('recusa outra instância', () => {
+    const { token } = createConnectToken('Loja', S, NOW);
+    assert.equal(verifyConnectToken('Loja2', token, S, NOW), 'invalid');
+  });
+
+  test('recusa exp alterado', () => {
+    const { token } = createConnectToken('Loja', S, NOW);
+    const [exp, sig] = token.split('.');
+    assert.equal(verifyConnectToken('Loja', `${Number(exp) + 3600}.${sig}`, S, NOW), 'invalid');
+  });
+
+  test('recusa link vencido', () => {
+    const { token, expiresAt } = createConnectToken('Loja', S, NOW);
+    assert.equal(verifyConnectToken('Loja', token, S, expiresAt + 1), 'expired');
+  });
+
+  test('recusa formato quebrado sem lançar erro', () => {
+    for (const bad of ['', 'abc', undefined, 123, null, '1.2']) {
+      assert.equal(verifyConnectToken('Loja', bad, S, NOW), 'invalid');
+    }
+  });
+
+  test('recusa link assinado com outro segredo', () => {
+    const { token } = createConnectToken('Loja', 'outro', NOW);
+    assert.equal(verifyConnectToken('Loja', token, S, NOW), 'invalid');
+  });
+
+  test('nome com espaço no fim e acento', () => {
+    const { token } = createConnectToken('Agente IA ', S, NOW);
+    assert.equal(verifyConnectToken('Agente IA ', token, S, NOW), 'ok');
+    assert.equal(verifyConnectToken('Agente IA', token, S, NOW), 'invalid');
+    const acento = createConnectToken('Clínica São José', S, NOW).token;
+    assert.equal(verifyConnectToken('Clínica São José', acento, S, NOW), 'ok');
+  });
+});
+
+describe('segredo do link', () => {
+  test('CONNECT_LINK_SECRET ganha da chave da API', () => {
+    assert.equal(getConnectLinkSecret({ CONNECT_LINK_SECRET: 'meu', AUTHENTICATION_API_KEY: 'abc' }), 'meu');
+  });
+
+  test('deriva da chave da API sem expor a chave', () => {
+    const secret = getConnectLinkSecret({ AUTHENTICATION_API_KEY: 'abc' });
+    assert.match(secret, /^[0-9a-f]{64}$/);
+    assert.notEqual(secret, 'abc');
+  });
+
+  test('chaves públicas ou ausentes desligam o link', () => {
+    for (const key of ['BQYHJGJHJ', '429683C4C977415CAAFCCE10F7D57E11', '', undefined]) {
+      assert.equal(getConnectLinkSecret({ AUTHENTICATION_API_KEY: key }), null);
+    }
+    assert.equal(getConnectLinkSecret({}), null);
+  });
+});
+
+describe('decisão de acesso', () => {
+  const env = { AUTHENTICATION_API_KEY: 'k' };
+  const secret = getConnectLinkSecret(env);
+
+  test('link válido entra', () => {
+    const { token } = createConnectToken('Loja', secret, NOW);
+    assert.deepEqual(decideAccess({ instance: 'Loja', token }, env, NOW), { ok: true });
+  });
+
+  test('link vencido avisa para pedir outro', () => {
+    const { token, expiresAt } = createConnectToken('Loja', secret, NOW);
+    assert.deepEqual(decideAccess({ instance: 'Loja', token }, env, expiresAt + 1), {
+      ok: false,
+      error: 'Este link expirou. Peça um novo à MKT51.',
+    });
+  });
+
+  test('senha padrão antiga não entra mais', () => {
+    assert.deepEqual(decideAccess({ instance: 'Loja', password: 'Scale@2026' }, env, NOW), {
+      ok: false,
+      error: 'Acesso só pelo link enviado pela MKT51.',
+    });
+  });
+
+  test('senha da variável CONNECT_PAGE_PASSWORD ainda funciona', () => {
+    const withPassword = { CONNECT_PAGE_PASSWORD: 'x' };
+    assert.deepEqual(decideAccess({ instance: 'Loja', password: 'x' }, withPassword, NOW), { ok: true });
+    assert.deepEqual(decideAccess({ instance: 'Loja', password: 'y' }, withPassword, NOW), {
+      ok: false,
+      error: 'Senha incorreta.',
+    });
+  });
+
+  test('link sem segredo configurado é inválido', () => {
+    const { token } = createConnectToken('Loja', secret, NOW);
+    assert.deepEqual(decideAccess({ instance: 'Loja', token }, {}, NOW), {
+      ok: false,
+      error: 'Link inválido. Peça um novo à MKT51.',
+    });
+  });
+});
+
+describe('endereço do link', () => {
+  test('usa SERVER_URL sem barra no fim', () => {
+    assert.equal(connectLinkBase('https://api2.x.com/', 'http://h'), 'https://api2.x.com');
+  });
+
+  test('ignora SERVER_URL de exemplo com localhost', () => {
+    assert.equal(connectLinkBase('http://localhost:8080', 'https://h'), 'https://h');
+    assert.equal(connectLinkBase('http://127.0.0.1:8080', 'https://h'), 'https://h');
+  });
+
+  test('usa o endereço da requisição sem SERVER_URL', () => {
+    assert.equal(connectLinkBase(undefined, 'https://h'), 'https://h');
+    assert.equal(connectLinkBase('', 'https://h'), 'https://h');
+  });
+});
