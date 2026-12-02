@@ -64,6 +64,11 @@ const sha = (v: unknown) =>
     .update(String(v ?? ''))
     .digest();
 
+// Comparacao em tempo constante de um valor recebido com o esperado.
+export function safeEqual(given: unknown, expected: string): boolean {
+  return timingSafeEqual(sha(given), sha(expected));
+}
+
 export function decideAccess(
   input: { instance: string; token?: unknown; password?: unknown },
   env: Env,
@@ -79,8 +84,20 @@ export function decideAccess(
 
   const password = env.CONNECT_PAGE_PASSWORD;
   if (!password) return { ok: false, error: MSG_LINK_ONLY };
-  if (!timingSafeEqual(sha(input.password), sha(password))) return { ok: false, error: MSG_WRONG_PASSWORD };
+  if (!safeEqual(input.password, password)) return { ok: false, error: MSG_WRONG_PASSWORD };
   return { ok: true };
+}
+
+// Atras do Traefik, sem "trust proxy", req.ip e o IP do proxy para todo mundo.
+// O ultimo item do x-forwarded-for e o que o Traefik viu (o primeiro pode ser forjado).
+export function clientKey(forwardedFor: string | string[] | undefined, fallback: string): string {
+  const header = Array.isArray(forwardedFor) ? forwardedFor.join(',') : forwardedFor || '';
+  const last = header
+    .split(',')
+    .map((ip) => ip.trim())
+    .filter(Boolean)
+    .pop();
+  return last || fallback;
 }
 
 export function connectLinkBase(serverUrl: string | undefined, requestBase: string): string {

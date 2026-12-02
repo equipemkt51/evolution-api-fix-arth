@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
 import {
+  clientKey,
   CONNECT_LINK_TTL_MS,
   connectLinkBase,
   createConnectToken,
@@ -127,6 +128,18 @@ describe('decisão de acesso', () => {
       ok: false,
       error: 'Link inválido. Peça um novo à MKT51.',
     });
+  });
+});
+
+describe('IP do limite de tentativas', () => {
+  test('usa o último IP do x-forwarded-for, posto pelo Traefik', () => {
+    assert.equal(clientKey('1.1.1.1, 200.10.20.30', '10.0.0.5'), '200.10.20.30');
+    assert.equal(clientKey(['9.9.9.9', '200.10.20.30'], '10.0.0.5'), '200.10.20.30');
+  });
+
+  test('sem x-forwarded-for usa o IP da conexão', () => {
+    assert.equal(clientKey(undefined, '10.0.0.5'), '10.0.0.5');
+    assert.equal(clientKey(' ', '10.0.0.5'), '10.0.0.5');
   });
 });
 
