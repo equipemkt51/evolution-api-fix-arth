@@ -1,0 +1,70 @@
+# Imagem do fork MKT51 no GHCR (o publish_docker_image*.yml do projeto original
+# publica em evoapicloud/evolution-api com secrets que este fork nao tem).
+name: Publish image (GHCR MKT51)
+
+on:
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - "**.md"
+      - "*.example"
+  workflow_dispatch:
+
+concurrency:
+  group: ghcr-mkt51-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  IMAGE: ghcr.io/equipemkt51/evolution-api
+
+jobs:
+  build:
+    name: Build and push
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Docker meta
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.IMAGE }}
+          tags: |
+            type=raw,value=mkt51
+            type=raw,value=latest
+            type=sha,prefix=sha-,format=short
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Login to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push
+        id: docker_build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Check Baileys version inside the image
+        run: |
+          TAG="${IMAGE}@${{ steps.docker_build.outputs.digest }}"
+          docker pull "$TAG"
+          docker run --rm --entrypoint cat "$TAG" node_modules/baileys/package.json | grep '"version"'
+          docker run --rm --entrypoint cat "$TAG" node_modules/whatsapp-rust-bridge/package.json | grep '"require"'
