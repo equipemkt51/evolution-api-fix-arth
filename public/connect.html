@@ -71,22 +71,28 @@
 <script>
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
-let instance = (params.get('instance') || '').trim();
+const token = params.get('t') || '';
+// Sem trim: o nome vem do link exatamente como a instancia foi criada.
+let instance = params.get('instance') || '';
 let password = '';
-let mode = 'code';
+// No celular nao da para escanear o QR na mesma tela: comeca pelo codigo.
+let mode = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ? 'code' : 'qr';
 let timer = null;
 let hasNumber = false;
+let seenConnecting = false;
 
 if (instance) { $('inst').value = instance; $('instLabel').hidden = true; $('inst').hidden = true; }
 
 function say(text, cls) { const m = $('msg'); m.textContent = text || ''; m.className = 'msg center ' + (cls || ''); }
 
 async function api(path, body) {
-  const r = await fetch('/connect/api/' + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ instance, password, ...body }) });
+  const r = await fetch('/connect/api/' + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ instance, password, t: token, ...body }) });
   const data = await r.json().catch(() => ({}));
   if (!r.ok) throw Object.assign(new Error(data.error || 'Erro inesperado'), { status: r.status });
   return data;
 }
+
+function startLabel() { return mode === 'code' ? 'Gerar código' : 'Gerar QR Code'; }
 
 function render(d) {
   const res = $('result'), steps = $('steps');
@@ -97,7 +103,18 @@ function render(d) {
     say('');
     return;
   }
+  if (d.state === 'close') {
+    // So conta como expirado se ja chegou a mostrar QR/codigo (logo apos o start ainda pode vir "close").
+    if (!seenConnecting) return;
+    seenConnecting = false;
+    clearInterval(timer);
+    res.hidden = true; steps.hidden = true;
+    $('start').hidden = false; $('start').textContent = 'Gerar de novo';
+    say('O código expirou. Toque em Gerar de novo.');
+    return;
+  }
   if (d.state !== 'connecting') return;
+  seenConnecting = true;
   if (mode === 'code' && d.pairingCode) {
     const c = d.pairingCode.replace(/(.{4})(?=.)/, '$1-');
     res.hidden = false; res.innerHTML = '<div class="code">' + c + '</div><div class="sub">Código válido por poucos instantes</div>';
@@ -114,7 +131,31 @@ function render(d) {
 
 function poll() {
   clearInterval(timer);
-  timer = setInterval(async () => { try { render(await api('status')); } catch (e) { say(e.message, 'err'); } }, 3000);
+  timer = setInterval(async () => {
+    try { render(await api('status')); }
+    catch (e) {
+      say(e.message, 'err');
+      // Link vencido ou bloqueio: parar, senao cada consulta conta como tentativa errada.
+      if (e.status === 401 || e.status === 429) clearInterval(timer);
+    }
+  }, 3000);
+}
+
+function setMode(m) {
+  mode = m;
+  $('tabCode').classList.toggle('on', m === 'code'); $('tabQr').classList.toggle('on', m === 'qr');
+  $('numBox').hidden = m !== 'code' || hasNumber;
+  $('start').textContent = startLabel();
+  $('result').hidden = true; $('steps').hidden = true; say('');
+}
+$('tabCode').onclick = () => setMode('code');
+$('tabQr').onclick = () => setMode('qr');
+
+function showConnect(d) {
+  hasNumber = !!d.hasNumber;
+  $('login').hidden = true; $('connect').hidden = false;
+  $('sub').textContent = 'Siga os passos para conectar seu WhatsApp.';
+  setMode(mode);
 }
 
 $('enter').onclick = async () => {
@@ -124,9 +165,7 @@ $('enter').onclick = async () => {
   $('enter').disabled = true; say('');
   try {
     const d = await api('status');
-    hasNumber = !!d.hasNumber;
-    $('numBox').hidden = hasNumber;
-    $('login').hidden = true; $('connect').hidden = false; $('sub').textContent = 'Siga os passos para conectar seu WhatsApp.';
+    showConnect(d);
     if (d.state === 'open') render(d);
     else if (d.state === 'connecting') { render(d); poll(); }
   } catch (e) { say(e.message, 'err'); }
@@ -134,27 +173,32 @@ $('enter').onclick = async () => {
 };
 $('pwd').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('enter').click(); });
 
-function setMode(m) {
-  mode = m;
-  $('tabCode').classList.toggle('on', m === 'code'); $('tabQr').classList.toggle('on', m === 'qr');
-  $('numBox').hidden = m !== 'code' || hasNumber;
-  $('start').textContent = m === 'code' ? 'Gerar código' : 'Gerar QR Code';
-  $('result').hidden = true; $('steps').hidden = true; say('');
-}
-$('tabCode').onclick = () => setMode('code');
-$('tabQr').onclick = () => setMode('qr');
-
 $('start').onclick = async () => {
   const number = $('num').value.replace(/\D/g, '');
   if (mode === 'code' && !hasNumber && number.length < 10) return say('Informe o número com DDD.', 'err');
   const full = mode === 'code' && number.length <= 11 ? '55' + number : number;
-  $('start').disabled = true; say('Gerando, aguarde…');
+  $('start').disabled = true; $('start').textContent = startLabel(); say('Gerando, aguarde…');
+  seenConnecting = false;
   try {
     render(await api('start', { number: mode === 'code' && !hasNumber ? full : '' }));
     say(''); poll();
   } catch (e) { say(e.message, 'err'); }
   $('start').disabled = false;
 };
+
+// Link do cliente: sem senha, ja mostra o estado e comeca a conexao.
+async function openWithToken() {
+  $('login').hidden = true; $('sub').textContent = 'Verificando a conexão…';
+  try {
+    const d = await api('status');
+    showConnect(d);
+    if (d.state === 'open') return render(d);
+    if (d.state === 'connecting') { render(d); return poll(); }
+    // Codigo sem numero salvo: espera a pessoa digitar o numero.
+    if (mode === 'qr' || hasNumber) $('start').click();
+  } catch (e) { $('sub').textContent = ''; say(e.message, 'err'); }
+}
+if (token) openWithToken();
 </script>
 </body>
 </html>
