@@ -13,7 +13,7 @@ Este é um fork do [Evolution API](https://github.com/EvolutionAPI/evolution-api
 ghcr.io/equipemkt51/evolution-api:mkt51
 ```
 
-Publicada pelo GitHub Actions ([`publish_ghcr_mkt51.yml`](.github/workflows/publish_ghcr_mkt51.yml)) a cada push na `main` (mudanças só em `.md` não geram imagem). O próprio workflow confere, dentro da imagem, a versão do Baileys e que ele carrega com `require` (o app é CommonJS). O pacote é público: o pull não precisa de login.
+Publicada pelo GitHub Actions ([`publish_ghcr_mkt51.yml`](.github/workflows/publish_ghcr_mkt51.yml)) a cada push na `main` (mudanças só em `.md` não geram imagem). Antes de publicar, o workflow monta a imagem e confere lá dentro a versão do Baileys (tem de ser a do `package-lock.json`) e que ele carrega com `require` (o app é CommonJS); se falhar, nenhuma tag sobe. O pacote é público: o pull não precisa de login.
 
 | Tag | Uso |
 |---|---|
