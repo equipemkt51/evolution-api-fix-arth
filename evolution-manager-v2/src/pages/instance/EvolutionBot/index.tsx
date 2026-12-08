@@ -49,7 +49,7 @@ function EvolutionBot() {
 
   return (
     <main className="pt-5">
-      <IntegrationGuard error={error} name="Revolution Bot" envVar="EVOLUTION_BOT_ENABLED">
+      <IntegrationGuard error={error} name="Evolution Bot" envVar="EVOLUTION_BOT_ENABLED">
       <div className="mb-1 flex items-center justify-between">
         <h3 className="text-lg font-medium">{t("evolutionBot.title")}</h3>
         <div className="flex items-center justify-end gap-2">

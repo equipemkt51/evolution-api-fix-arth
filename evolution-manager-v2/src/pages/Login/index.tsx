@@ -34,8 +34,8 @@ function Login() {
   const [submitting, setSubmitting] = useState(false);
   const logoSrc =
     theme === "dark"
-      ? "/assets/images/revolution-logo-white.svg"
-      : "/assets/images/revolution-logo.svg";
+      ? "/assets/mkt51/logo-escuro.png"
+      : "/assets/mkt51/logo-verde.png";
 
   const loginForm = useForm<LoginSchema>({
     resolver: zodResolver(loginSchema),
@@ -100,7 +100,7 @@ function Login() {
     <div className="relative flex min-h-screen items-center justify-center bg-gradient-to-t from-primary/20 via-background/95 to-background p-4">
       <div className="w-full max-w-md space-y-6">
         <div className="flex flex-col items-center text-center">
-          <img src={logoSrc} alt="Revolution API" className="mb-3 h-10" />
+          <img src={logoSrc} alt="Evolution API" className="mb-5 h-[4.5rem] w-auto" />
           <p className="text-sm text-muted-foreground">{t("login.description")}</p>
         </div>
 
@@ -127,7 +127,7 @@ function Login() {
                 name="provider"
                 label="Provider"
                 options={[
-                  { value: "api", label: "Revolution API" },
+                  { value: "api", label: "Evolution API" },
                   { value: "go", label: "Evolution GO" },
                 ]}
               />
@@ -176,7 +176,7 @@ function Login() {
 
         <div className="text-center text-xs text-muted-foreground">
           <p>
-            © {new Date().getFullYear()} Revolution API · Baseado na Evolution API ·{" "}
+            © {new Date().getFullYear()} MKT51 · Baseado na Evolution API ·{" "}
             <a href={getDocsUrl()} target="_blank" rel="noreferrer" className="underline hover:text-primary">
               Documentação
             </a>

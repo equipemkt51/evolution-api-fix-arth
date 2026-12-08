@@ -4,10 +4,11 @@ import { Avatar, AvatarImage } from "@evoapi/design-system/avatar";
 import { Button } from "@evoapi/design-system/button";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@evoapi/design-system/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTrigger } from "@/components/ui/dialog";
-import { CircleUser, LogOut, MessageCircle, Power, QrCode, RefreshCw, Send, UsersRound } from "lucide-react";
+import { CircleUser, Link as LinkIcon, LogOut, MessageCircle, Power, QrCode, RefreshCw, Send, UsersRound } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import QRCode from "react-qr-code";
+import { toast } from "react-toastify";
 
 import { BaseHeader } from "@/components/base-header";
 import { InstanceStatus } from "@/components/instance-status";
@@ -17,6 +18,7 @@ import { LoadingSpinner } from "@/components/ui/loading-spinner";
 
 import { useInstance } from "@/contexts/InstanceContext";
 
+import { createClientLink } from "@/lib/queries/instance/clientLink";
 import { useManageInstance } from "@/lib/queries/instance/manageInstance";
 import { getProvider, getToken, TOKEN_ID } from "@/lib/queries/token";
 
@@ -65,6 +67,30 @@ function DashboardInstance() {
       await reloadInstance();
     } catch (error) {
       console.error("Error:", error);
+    }
+  };
+
+  // Link do cliente (MKT51): copia o link de 24 h; se o navegador bloquear a copia, mostra o link.
+  const handleClientLink = async (instanceName: string) => {
+    let url: string;
+    try {
+      url = (await createClientLink(instanceName)).url;
+    } catch (error) {
+      const message = (error as { response?: { data?: { error?: string } } })?.response?.data?.error;
+      toast.error(message || "Não foi possível gerar o link.");
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      toast.success("Link copiado, vale 24 h");
+    } catch {
+      toast.info(
+        <div className="flex flex-col gap-1">
+          <span>Copie o link (vale 24 h):</span>
+          <span className="select-all break-all text-xs">{url}</span>
+        </div>,
+        { autoClose: false, closeOnClick: false },
+      );
     }
   };
 
@@ -127,6 +153,11 @@ function DashboardInstance() {
             label: t("instance.dashboard.button.restart", { defaultValue: "Reiniciar" }),
             icon: <Power className="h-4 w-4" />,
             onClick: () => handleRestart(instance.name),
+          },
+          {
+            label: "Link do cliente",
+            icon: <LinkIcon className="h-4 w-4" />,
+            onClick: () => handleClientLink(instance.name),
           },
           ...(connected
             ? [

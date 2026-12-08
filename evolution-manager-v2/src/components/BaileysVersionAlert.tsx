@@ -9,7 +9,7 @@ const BAILEYS_RELEASES_URL = "https://github.com/WhiskeySockets/Baileys/releases
 const BaileysUpdateToast = ({ current, latest }: { current: string; latest: string }) => (
   <div className="flex flex-col gap-2">
     <span>
-      Nova versão do Baileys disponível: instalada {current}, mais recente {latest}. Atualize a Revolution API para
+      Nova versão do Baileys disponível: instalada {current}, mais recente {latest}. Atualize a imagem da Evolution API para
       reduzir problemas de conexão.
     </span>
     <button

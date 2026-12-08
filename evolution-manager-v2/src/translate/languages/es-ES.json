@@ -77,7 +77,7 @@
     "dify": "Dify",
     "evoai": "EvoAI",
     "n8n": "n8n",
-    "evolutionBot": "Bot Revolution",
+    "evolutionBot": "Bot Evolution",
     "flowise": "Flowise",
     "documentation": "Documentación"
   },
@@ -89,7 +89,7 @@
     }
   },
   "login": {
-    "title": "Revolution Manager",
+    "title": "Evolution · MKT51",
     "description": "Por favor, inicia sesión para continuar",
     "form": {
       "serverUrl": "URL del Servidor",
@@ -117,7 +117,7 @@
         "whatsapp": "WhatsApp Cloud API",
         "facebook": "Facebook",
         "instagram": "Instagram",
-        "evolution": "Revolution"
+        "evolution": "Evolution"
       },
       "token": "Token",
       "number": "Número",
@@ -1151,7 +1151,7 @@
     }
   },
   "evolutionBot": {
-    "title": "Bot Revolution",
+    "title": "Bot Evolution",
     "sessions": {
       "label": "Sesiones",
       "search": "Buscar por remoteJid...",
@@ -1177,18 +1177,18 @@
         "error": "Ocurrió un error al aplicar las configuraciones predeterminadas"
       },
       "success": {
-        "update": "Bot Revolution actualizado con éxito",
-        "create": "Bot Revolution creado con éxito",
-        "delete": "Bot Revolution eliminado con éxito",
-        "status": "Estado de Bot Revolution actualizado con éxito"
+        "update": "Bot Evolution actualizado con éxito",
+        "create": "Bot Evolution creado con éxito",
+        "delete": "Bot Evolution eliminado con éxito",
+        "status": "Estado de Bot Evolution actualizado con éxito"
       },
-      "error": "Ocurrió un error al crear el Bot Revolution"
+      "error": "Ocurrió un error al crear el Bot Evolution"
     },
     "table": {
       "none": "Nada que mostrar"
     },
     "form": {
-      "title": "Nuevo Bot Revolution",
+      "title": "Nuevo Bot Evolution",
       "examples": {
         "keywordFinish": "#FINISH",
         "unknownMessage": "Lo siento, no entendí. ¿Puedes intentar de nuevo?"
@@ -1200,7 +1200,7 @@
         "label": "Descripción"
       },
       "evolutionBotSettings": {
-        "label": "Configuraciones de Bot Revolution"
+        "label": "Configuraciones de Bot Evolution"
       },
       "apiUrl": {
         "label": "URL de la API"
@@ -1233,7 +1233,7 @@
         "label": "Condiciones"
       },
       "botIdFallback": {
-        "label": "Fallback de Bot Revolution"
+        "label": "Fallback de Bot Evolution"
       },
       "generalSettings": {
         "label": "Configuraciones Generales"
@@ -1278,7 +1278,7 @@
       }
     },
     "button": {
-      "create": "Bot Revolution",
+      "create": "Bot Evolution",
       "save": "Guardar",
       "saving": "Guardando...",
       "update": "Actualizar",

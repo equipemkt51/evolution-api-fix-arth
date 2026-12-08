@@ -103,11 +103,47 @@
   }
 }
 
-/* Brand color override: replaces the design-system's default green with #023e8a */
-:root,
-.dark {
-  --primary: #023e8a;
+/*
+ * Identidade MKT51: verde da marca #2E9A36.
+ * Claro usa #26852D com texto branco (contraste 4.69); escuro usa #2E9A36 com texto #04100A (5.2).
+ * O selo "conectado" continua no verde do Tailwind.
+ */
+:root {
+  --mkt51-green: #2e9a36;
+  --primary: #26852d;
   --primary-foreground: #ffffff;
-  --sidebar-primary: #023e8a;
+  --ring: rgb(46 154 54 / 0.55);
+  --sidebar-primary: #26852d;
   --sidebar-primary-foreground: #ffffff;
+  --sidebar-ring: rgb(46 154 54 / 0.55);
+  --sidebar-accent: #eef5ee;
+  --sidebar-accent-foreground: #14301a;
+}
+
+.dark {
+  --background: #0b0f0c;
+  --card: #0f1410;
+  --popover: #0f1410;
+  --secondary: #18201a;
+  --muted: #18201a;
+  --accent: #1a241c;
+  --border: #223026;
+  --input: #2a3a2e;
+  --primary: #2e9a36;
+  --primary-foreground: #04100a;
+  --ring: rgb(46 154 54 / 0.6);
+  --sidebar: #0e1410;
+  --sidebar-border: #1c271f;
+  --sidebar-accent: #172119;
+  --sidebar-primary: #2e9a36;
+  --sidebar-primary-foreground: #04100a;
+  --sidebar-ring: rgb(46 154 54 / 0.6);
+}
+
+::selection {
+  background: rgb(46 154 54 / 0.35);
+}
+
+.dark ::-webkit-scrollbar-thumb {
+  background-color: #26352a;
 }

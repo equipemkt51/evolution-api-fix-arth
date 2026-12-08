@@ -44,13 +44,13 @@ function SidebarShell({ children, footer }: { children: React.ReactNode; footer?
   const { theme } = useTheme();
   const logoSrc =
     theme === "dark"
-      ? "/assets/images/revolution-logo-white.svg"
-      : "/assets/images/revolution-logo.svg";
+      ? "/assets/mkt51/logo-escuro.png"
+      : "/assets/mkt51/logo-verde.png";
 
   return (
     <aside className="hidden md:flex bg-sidebar text-sidebar-foreground flex-col w-56 border-r border-sidebar-border">
       <div className="h-16 flex items-center px-4 border-b border-sidebar-border">
-        <img src={logoSrc} alt="Revolution API" className="h-7" />
+        <img src={logoSrc} alt="Evolution API" className="h-11 w-auto" />
       </div>
 
       <nav className="flex-1 overflow-y-auto px-2 py-4 space-y-1">
@@ -64,7 +64,7 @@ function SidebarShell({ children, footer }: { children: React.ReactNode; footer?
       )}
 
       <div className="p-4 border-t border-sidebar-border">
-        <div className="text-sm font-medium text-primary">Revolution Manager</div>
+        <div className="text-sm font-medium text-primary">Evolution · MKT51</div>
         <div className="mt-1 text-xs text-muted-foreground">© {currentYear} All rights reserved</div>
         <div className="mt-1 text-xs text-muted-foreground">Baseado na Evolution API</div>
       </div>

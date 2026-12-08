@@ -21,9 +21,9 @@ export default function Home() {
       <header className="flex items-center justify-between px-4 py-2">
         <div className="flex items-center">
           <img
-            src={theme === "dark" ? "/assets/images/revolution-logo-white.svg" : "/assets/images/revolution-logo.svg"}
-            alt="Revolution API Logo"
-            className="h-8"
+            src={theme === "dark" ? "/assets/mkt51/logo-escuro.png" : "/assets/mkt51/logo-verde.png"}
+            alt="Evolution API Logo"
+            className="h-11 w-auto"
           />
         </div>
         <div className="flex items-center gap-4">
@@ -38,16 +38,16 @@ export default function Home() {
           <div className="text-center mb-12">
             <div className="flex items-center justify-center mb-6">
               <img
-                src={theme === "dark" ? "/assets/images/revolution-logo-white.svg" : "/assets/images/revolution-logo.svg"}
-                alt="Revolution Manager Logo"
-                className="h-10"
+                src={theme === "dark" ? "/assets/mkt51/logo-escuro.png" : "/assets/mkt51/logo-verde.png"}
+                alt="Evolution Manager Logo"
+                className="h-[4.5rem] w-auto"
               />
             </div>
             <h1 className="text-4xl font-bold text-foreground mb-4">
-              Revolution Manager
+              Evolution · MKT51
             </h1>
             <p className="text-xl text-muted-foreground mb-6">
-              Modern web interface for Revolution API management
+              Modern web interface for Evolution API management
             </p>
             <Badge variant="secondary" className="text-sm px-3 py-1">
               Version 2.0.0
@@ -59,10 +59,10 @@ export default function Home() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <Shield className="w-5 h-5 text-primary" />
-                Welcome to Revolution Manager
+                Welcome to Evolution · MKT51
               </CardTitle>
               <CardDescription>
-                A powerful, modern dashboard for managing your WhatsApp API instances with Revolution API
+                A powerful, modern dashboard for managing your WhatsApp API instances with Evolution API
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
@@ -83,7 +83,7 @@ export default function Home() {
 
           {/* Footer */}
           <div className="text-center mt-12 text-sm text-muted-foreground">
-            <p>Revolution API is based on Evolution API. © 2025 Evolution API. Licensed under Apache 2.0 with Evolution API custom conditions.</p>
+            <p>Evolution · MKT51 is based on Evolution API. © 2025 Evolution API. Licensed under Apache 2.0 with Evolution API custom conditions.</p>
           </div>
         </div>
       </div>
