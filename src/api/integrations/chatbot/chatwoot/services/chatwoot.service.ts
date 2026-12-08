@@ -237,8 +237,10 @@ export class ChatwootService {
         '123456',
         inboxId,
         false,
-        organization ? organization : 'EvolutionAPI',
-        logo ? logo : 'https://evolution-api.com/files/evolution-api-favicon.png',
+        organization ? organization : 'RevolutionAPI',
+        logo
+          ? logo
+          : 'https://raw.githubusercontent.com/arTiwnl/revolution-api/main/public/images/revolution/revolution-icon.png',
       )) as any);
 
     if (!contact) {
