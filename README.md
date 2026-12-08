@@ -5,14 +5,25 @@ Este é um fork do [Evolution API](https://github.com/EvolutionAPI/evolution-api
 > Documentação original do projeto: [doc.evolution-api.com](https://doc.evolution-api.com)
 > Fork do Manager (frontend): [evolution-manager-v2](./evolution-manager-v2)
 
+> Fork da MKT51 ([equipemkt51](https://github.com/equipemkt51)) sobre o [arTiwnl/evolution-api-fix](https://github.com/arTiwnl/evolution-api-fix), com Baileys 7.0.0, imagem própria, identidade visual MKT51 e link de conexão para o cliente.
+
 ## Imagem Docker
 
 ```
-artiwnl/evolution-api:fixed
-artiwnl/evolution-api:2.3.8-fixed
+ghcr.io/equipemkt51/evolution-api:mkt51
 ```
 
-Já inclui o Manager corrigido embutido em `/manager`.
+Publicada pelo GitHub Actions ([`publish_ghcr_mkt51.yml`](.github/workflows/publish_ghcr_mkt51.yml)) a cada push na `main` (mudanças só em `.md` não geram imagem). O próprio workflow confere, dentro da imagem, a versão do Baileys e o patch do `whatsapp-rust-bridge`. O pacote é público: o pull não precisa de login.
+
+| Tag | Uso |
+|---|---|
+| `:mkt51` | Uso normal: último build da `main`. |
+| `:latest` | Igual à `:mkt51`. |
+| `:sha-<commit>` | Versão travada de um commit (ex.: `:sha-5e15841`). |
+
+Já inclui o Manager corrigido embutido em `/manager`, com a identidade visual MKT51.
+
+Imagens do fork original, sem as mudanças da MKT51: `artiwnl/evolution-api:fixed`, `artiwnl/evolution-api:2.3.8-fixed` e `artiwnl/evolution-api:s3-fix` (rollback usado pela MKT51).
 
 ---
 
@@ -43,7 +54,7 @@ A rota que recebe eventos do Chatwoot (`POST /chatwoot/webhook/:instanceName`) n
 ### 🟠 Alto impacto
 
 #### 3. Baileys desatualizado (5 versões atrás, incluindo correção de segurança)
-Atualizado de `7.0.0-rc.9` para `7.0.0-rc14`. No caminho:
+Atualizado de `7.0.0-rc.9` para `7.0.0-rc14` e, no fork da MKT51, para a versão estável **`7.0.0`**. No caminho:
 - **rc12** trouxe correção de uma vulnerabilidade de segurança (advisory `GHSA-qvv5-jq5g-4cgg`).
 - **rc13** corrigiu um bug em que o campo `fromMe` das mensagens vinha errado.
 - A nova versão depende de um pacote nativo (`whatsapp-rust-bridge`) que é ESM-only e quebra em projetos CommonJS como este — corrigido com um script de `postinstall` (`scripts/fix-whatsapp-rust-bridge-exports.js`) que ajusta o `exports` do pacote automaticamente após todo `npm install`.
