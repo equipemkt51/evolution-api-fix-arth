@@ -2,7 +2,7 @@ version: "3.7"
 
 services:
   evolution_v2:
-    image: artiwnl/revolution-api:latest
+    image: ghcr.io/equipemkt51/evolution-api:mkt51
     volumes:
       - evolution_instances:/evolution/instances
     networks:

@@ -285,7 +285,7 @@ export function buildOpenApiDocument(version: string) {
   return {
     openapi: '3.1.0',
     info: {
-      title: 'Revolution API',
+      title: 'Evolution API · MKT51',
       version,
       description:
         'API REST para WhatsApp. Informe a API key global ou o token da instância em **Authorize**.\n\nBaseada na Evolution API.',

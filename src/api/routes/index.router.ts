@@ -78,7 +78,7 @@ const metricsBasicAuth = (req: Request, res: Response, next: NextFunction) => {
 
   const auth = req.get('Authorization');
   if (!auth || !auth.startsWith('Basic ')) {
-    res.set('WWW-Authenticate', 'Basic realm="Revolution API Metrics"');
+    res.set('WWW-Authenticate', 'Basic realm="Evolution API Metrics"');
     return res.status(401).send('Authentication required');
   }
 
@@ -174,7 +174,7 @@ if (!serverConfig.DISABLE_DOCS) {
     '/docs',
     swaggerUi.serve,
     swaggerUi.setup(openApiDocument, {
-      customSiteTitle: 'Revolution API - Documentação',
+      customSiteTitle: 'Evolution API · MKT51 · Documentação',
       swaggerOptions: { persistAuthorization: true, docExpansion: 'none', filter: true },
     }),
   );
@@ -216,7 +216,7 @@ router
   .get('/', async (req, res) => {
     res.status(HttpStatus.OK).json({
       status: HttpStatus.OK,
-      message: 'Welcome to the Revolution API, it is working!',
+      message: 'Welcome to the Evolution API, it is working!',
       version: packageJson.version,
       clientName: databaseConfig.CONNECTION.CLIENT_NAME,
       manager: !serverConfig.DISABLE_MANAGER ? `${req.protocol}://${req.get('host')}/manager` : undefined,
