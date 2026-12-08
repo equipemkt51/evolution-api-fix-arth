@@ -5,7 +5,7 @@ Este é um fork do [Evolution API](https://github.com/EvolutionAPI/evolution-api
 > Documentação original do projeto: [doc.evolution-api.com](https://doc.evolution-api.com)
 > Fork do Manager (frontend): [evolution-manager-v2](./evolution-manager-v2)
 
-> Fork da MKT51 ([equipemkt51](https://github.com/equipemkt51)) sobre o [arTiwnl/evolution-api-fix](https://github.com/arTiwnl/evolution-api-fix), com Baileys 7.0.0, imagem própria, identidade visual MKT51 e link de conexão para o cliente.
+> Fork da MKT51 ([equipemkt51](https://github.com/equipemkt51)) sobre o [arTiwnl/revolution-api](https://github.com/arTiwnl/revolution-api) (antigo `arTiwnl/evolution-api-fix`), com Baileys 7.1.1, imagem própria, identidade visual MKT51 e link de conexão para o cliente.
 
 ## Imagem Docker
 
@@ -13,7 +13,7 @@ Este é um fork do [Evolution API](https://github.com/EvolutionAPI/evolution-api
 ghcr.io/equipemkt51/evolution-api:mkt51
 ```
 
-Publicada pelo GitHub Actions ([`publish_ghcr_mkt51.yml`](.github/workflows/publish_ghcr_mkt51.yml)) a cada push na `main` (mudanças só em `.md` não geram imagem). O próprio workflow confere, dentro da imagem, a versão do Baileys e o patch do `whatsapp-rust-bridge`. O pacote é público: o pull não precisa de login.
+Publicada pelo GitHub Actions ([`publish_ghcr_mkt51.yml`](.github/workflows/publish_ghcr_mkt51.yml)) a cada push na `main` (mudanças só em `.md` não geram imagem). O próprio workflow confere, dentro da imagem, a versão do Baileys e que ele carrega com `require` (o app é CommonJS). O pacote é público: o pull não precisa de login.
 
 | Tag | Uso |
 |---|---|
@@ -21,7 +21,7 @@ Publicada pelo GitHub Actions ([`publish_ghcr_mkt51.yml`](.github/workflows/publ
 | `:latest` | Igual à `:mkt51`. |
 | `:sha-<commit>` | Versão travada de um commit (ex.: `:sha-5e15841`). |
 
-Já inclui o Manager corrigido embutido em `/manager`, com a identidade visual MKT51.
+Já inclui o Manager corrigido embutido em `/manager`, com a identidade visual MKT51, e a documentação da API em `/docs`.
 
 Imagens do fork original, sem as mudanças da MKT51: `artiwnl/evolution-api:fixed`, `artiwnl/evolution-api:2.3.8-fixed` e `artiwnl/evolution-api:s3-fix` (rollback usado pela MKT51).
 
@@ -54,10 +54,11 @@ A rota que recebe eventos do Chatwoot (`POST /chatwoot/webhook/:instanceName`) n
 ### 🟠 Alto impacto
 
 #### 3. Baileys desatualizado (5 versões atrás, incluindo correção de segurança)
-Atualizado de `7.0.0-rc.9` para `7.0.0-rc14` e, no fork da MKT51, para a versão estável **`7.0.0`**. No caminho:
+Atualizado de `7.0.0-rc.9` para `7.0.0-rc14`, depois para a estável `7.0.0` e, no fork da MKT51, para **`7.1.1`**. No caminho:
 - **rc12** trouxe correção de uma vulnerabilidade de segurança (advisory `GHSA-qvv5-jq5g-4cgg`).
 - **rc13** corrigiu um bug em que o campo `fromMe` das mensagens vinha errado.
-- A nova versão depende de um pacote nativo (`whatsapp-rust-bridge`) que é ESM-only e quebra em projetos CommonJS como este — corrigido com um script de `postinstall` (`scripts/fix-whatsapp-rust-bridge-exports.js`) que ajusta o `exports` do pacote automaticamente após todo `npm install`.
+- As versões 7.0.x dependiam de um pacote nativo (`whatsapp-rust-bridge`) que é ESM-only e quebrava em projetos CommonJS como este; um script de `postinstall` (`scripts/fix-whatsapp-rust-bridge-exports.js`) ajustava o `exports` do pacote.
+- A **7.1.1** trocou esse pacote pelo `@whiskeysockets/baileys-core` e carrega com `require` sem ajuste. O script de `postinstall` continua no projeto, mas não faz nada quando o pacote antigo não está instalado.
 
 #### 4. Reconexão sem backoff podia gerar rate-limit do WhatsApp
 **Arquivo:** `src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts`
@@ -139,6 +140,33 @@ Correções em [`evolution-manager-v2`](./evolution-manager-v2):
 8. **Exclusão de bots (Typebot/OpenAI/Dify/N8n/EvolutionBot/Flowise/Evoai) falhava em silêncio** — erro só ia pro console, sem avisar o usuário.
 9. **Redirecionamento errado após login** — usuário já autenticado acessando `/manager/login` caía na página de marketing (`/`) em vez do dashboard (`/manager/`).
 10. **Aviso de versão do Baileys** — novo componente que avisa (com link pro changelog) quando o Baileys do servidor está desatualizado, ou confirma quando está em dia.
-11. **Cor primária azul (`#023e8a`)** — o verde padrão do `@evoapi/design-system` foi substituído por `#023e8a` (botões, destaques e sidebar) via override de `--primary` em `src/index.css`, nos temas claro e escuro. O verde de status "conectado" foi mantido.
-12. **Identidade visual MKT51** — logo, ícone, título "Evolution · MKT51" e verde da marca (`#2E9A36`) no Manager e na página `/connect`. É uma camada sobre o Manager já compilado (só aparência, sem tocar na lógica): os arquivos ficam em `branding/mkt51/` e `node scripts/apply-mkt51-branding.js` copia tudo para `manager/dist/assets/mkt51/`, troca os logos externos (o `evolution-api.com/files/evo/*` estava em 404) e injeta `mkt51.css` no `index.html`. Substitui o azul do item 11. Se o Manager for recompilado, basta rodar o script de novo (ele é idempotente).
-13. **Link do cliente** — botão "Link do cliente" na tela da instância, ao lado de Reiniciar. Gera e copia um link `/connect?instance=<nome>&t=<token>` que vale **24 horas** e só serve para aquela instância: o cliente abre, vê "WhatsApp conectado" ou já recebe o QR (computador) ou o código de pareamento (celular), sem senha. O token é um HMAC assinado com `CONNECT_LINK_SECRET` (opcional) ou, sem ela, com um segredo derivado (scrypt) da `AUTHENTICATION_API_KEY`; com a chave de exemplo pública, ou com menos de 16 caracteres, o link fica desligado (503). Trocar a chave (ou o `CONNECT_LINK_SECRET`) cancela todos os links já enviados. A senha padrão do `/connect` saiu do código: o acesso por senha só existe se `CONNECT_PAGE_PASSWORD` estiver definida. Rota: `POST /connect/api/link` com o header `apikey` global. O botão entra pela mesma camada do item 12 (`branding/mkt51/mkt51.js`). Testes: `npx tsx --test test/connect-link.test.ts`.
+11. **Cor primária** — o arTiwnl trocou o verde padrão do `@evoapi/design-system` por azul (`#023e8a`) via override de `--primary` em `src/index.css`. No fork da MKT51 esse override virou a paleta verde da marca (item 12).
+12. **Identidade visual MKT51** — logo, ícone, título "Evolution · MKT51" e verde da marca (`#2E9A36` no tema escuro, `#26852D` no claro) no Manager e na página `/connect`. Fica no próprio código do Manager: logos e ícones em `public/assets/mkt51/`, paleta em `src/index.css`, textos em `src/components/sidebar.tsx`, `src/pages/Login`, `src/pages/Home.tsx` e nas traduções. O overlay antigo (`branding/mkt51/` + `scripts/apply-mkt51-branding.js`) saiu.
+13. **Link do cliente** — botão "Link do cliente" na tela da instância, ao lado de Reiniciar. Gera e copia um link `/connect?instance=<nome>&t=<token>` que vale **24 horas** e só serve para aquela instância: o cliente abre, vê "WhatsApp conectado" ou já recebe o QR (computador) ou o código de pareamento (celular), sem senha. O token é um HMAC assinado com `CONNECT_LINK_SECRET` (opcional) ou, sem ela, com um segredo derivado (scrypt) da `AUTHENTICATION_API_KEY`; com a chave de exemplo pública, ou com menos de 16 caracteres, o link fica desligado (503). Trocar a chave (ou o `CONNECT_LINK_SECRET`) cancela todos os links já enviados. A senha padrão do `/connect` saiu do código: o acesso por senha só existe se `CONNECT_PAGE_PASSWORD` estiver definida. Rota: `POST /connect/api/link` com o header `apikey` global. O botão fica no código do Manager (`src/pages/instance/DashboardInstance/index.tsx` e `src/lib/queries/instance/clientLink.ts`); se o navegador bloquear a área de transferência, o link aparece num aviso para copiar à mão. Testes: `npx tsx --test test/connect-link.test.ts`.
+
+### Como recompilar o Manager
+
+O Manager embutido na imagem é a pasta `manager/dist`, que vai para o git já compilada. Depois de mudar algo em `evolution-manager-v2/src`:
+
+```bash
+cd evolution-manager-v2
+npm ci
+npm run build
+cd ..
+rm -rf manager/dist && cp -r evolution-manager-v2/dist manager/dist
+```
+
+Arquivos de `evolution-manager-v2/public/` saem com o mesmo caminho (ex.: `public/assets/mkt51/icone-64.png` vira `/assets/mkt51/icone-64.png`). A página `/connect` e o favicon usam esses arquivos.
+
+---
+
+## Sincronização com o revolution-api
+
+Em dezembro de 2026 o fork recebeu as mudanças do [arTiwnl/revolution-api](https://github.com/arTiwnl/revolution-api) (merge do remote `upstream`), sem a marca "Revolution":
+
+- **Baileys 7.1.1** (item 3).
+- **Código-fonte do Manager publicado** em `evolution-manager-v2` (antes era só um ponteiro de submódulo, sem o código; o que ia para a imagem era o compilado em `manager/dist`).
+- **Documentação da API em `/docs`** (Swagger, com o JSON em `/docs/openapi.json`). Para desligar: `SERVER_DISABLE_DOCS=true`.
+- **Telemetria desligada por padrão** (`TELEMETRY_ENABLED=false`).
+
+Nome do serviço, logs, textos da API, título do `/docs`, imagem Docker e marca do Manager continuam Evolution API · MKT51.
