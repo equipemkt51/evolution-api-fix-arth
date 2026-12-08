@@ -65,6 +65,8 @@ jobs:
       - name: Check Baileys version inside the image
         run: |
           TAG="${IMAGE}@${{ steps.docker_build.outputs.digest }}"
-          docker pull "$TAG"
+          # O GHCR as vezes recusa o primeiro pull logo depois do push.
+          for i in 1 2 3; do docker pull "$TAG" && break; sleep 15; done
           docker run --rm --entrypoint cat "$TAG" node_modules/baileys/package.json | grep '"version"'
-          docker run --rm --entrypoint cat "$TAG" node_modules/whatsapp-rust-bridge/package.json | grep '"require"'
+          # O app e CommonJS: o baileys tem de carregar com require dentro da imagem.
+          docker run --rm --entrypoint node "$TAG" -e "require('baileys'); console.log('baileys carrega com require')"
