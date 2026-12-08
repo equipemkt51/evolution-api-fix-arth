@@ -1,5 +1,5 @@
 #!/bin/bash
 VERSION=$1
 
-docker build -t artiwnl/revolution-manager:${VERSION} .
-docker push artiwnl/revolution-manager:${VERSION}
+# O Manager vai embutido na imagem da API (manager/dist); esta imagem separada e so para teste local.
+docker build -t evolution-manager:${VERSION} .

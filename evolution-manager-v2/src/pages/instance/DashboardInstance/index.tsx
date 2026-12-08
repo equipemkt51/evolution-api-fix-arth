@@ -154,11 +154,16 @@ function DashboardInstance() {
             icon: <Power className="h-4 w-4" />,
             onClick: () => handleRestart(instance.name),
           },
-          {
-            label: "Link do cliente",
-            icon: <LinkIcon className="h-4 w-4" />,
-            onClick: () => handleClientLink(instance.name),
-          },
+          // O /connect so existe no servidor Evolution API; no Evolution GO o botao nao aparece.
+          ...(!isGo
+            ? [
+                {
+                  label: "Link do cliente",
+                  icon: <LinkIcon className="h-4 w-4" />,
+                  onClick: () => handleClientLink(instance.name),
+                },
+              ]
+            : []),
           ...(connected
             ? [
                 {

@@ -1,5 +1,5 @@
-# Imagem do fork MKT51 no GHCR (o publish_docker_image*.yml do projeto original
-# publica em evoapicloud/evolution-api com secrets que este fork nao tem).
+# Imagem do fork MKT51 no GHCR. A imagem e testada no runner antes do push:
+# se o Baileys nao carregar, nenhuma tag e publicada.
 name: Publish image (GHCR MKT51)
 
 on:
@@ -50,8 +50,28 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build and push
-        id: docker_build
+      - name: Build (local, sem push)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64
+          load: true
+          push: false
+          provenance: false
+          tags: evolution-api:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Check Baileys inside the image
+        run: |
+          ESPERADA=$(node -p "require('./package-lock.json').packages['node_modules/baileys'].version")
+          NA_IMAGEM=$(docker run --rm --entrypoint node evolution-api:ci -p "require('./node_modules/baileys/package.json').version")
+          echo "baileys no lock: $ESPERADA / na imagem: $NA_IMAGEM"
+          test "$ESPERADA" = "$NA_IMAGEM"
+          # O app e CommonJS: o baileys tem de carregar com require dentro da imagem.
+          docker run --rm --entrypoint node evolution-api:ci -e "require('baileys'); console.log('baileys carrega com require')"
+
+      - name: Push
         uses: docker/build-push-action@v6
         with:
           context: .
@@ -60,13 +80,3 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
-          cache-to: type=gha,mode=max
-
-      - name: Check Baileys version inside the image
-        run: |
-          TAG="${IMAGE}@${{ steps.docker_build.outputs.digest }}"
-          # O GHCR as vezes recusa o primeiro pull logo depois do push.
-          for i in 1 2 3; do docker pull "$TAG" && break; sleep 15; done
-          docker run --rm --entrypoint cat "$TAG" node_modules/baileys/package.json | grep '"version"'
-          # O app e CommonJS: o baileys tem de carregar com require dentro da imagem.
-          docker run --rm --entrypoint node "$TAG" -e "require('baileys'); console.log('baileys carrega com require')"
