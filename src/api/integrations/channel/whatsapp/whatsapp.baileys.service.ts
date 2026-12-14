@@ -80,6 +80,7 @@ import ffmpegPath from '@ffmpeg-installer/ffmpeg';
 import { Boom } from '@hapi/boom';
 import { createId as cuid } from '@paralleldrive/cuid2';
 import { Instance, Message } from '@prisma/client';
+import { isSameMessageKey } from '@utils/baileys-message-key';
 import { createJid } from '@utils/createJid';
 import { fetchLatestWaWebVersion } from '@utils/fetchLatestWaWebVersion';
 import { makeProxyAgent, makeProxyAgentUndici } from '@utils/makeProxyAgent';
@@ -89,6 +90,7 @@ import { sendTelemetry } from '@utils/sendTelemetry';
 import useMultiFileAuthStatePrisma from '@utils/use-multi-file-auth-state-prisma';
 import { AuthStateProvider } from '@utils/use-multi-file-auth-state-provider-files';
 import { useMultiFileAuthStateRedisDb } from '@utils/use-multi-file-auth-state-redis-db';
+import { withoutMessageSecrets } from '@utils/without-message-secrets';
 import axios from 'axios';
 import makeWASocket, {
   AnyMessageContent,
@@ -540,14 +542,19 @@ export class BaileysStartupService extends ChannelStartupService {
     }
   }
 
-  private async getMessage(key: proto.IMessageKey, full = false) {
+  private async getMessage(key: proto.IMessageKey, full = false, fromBaileys = false) {
     try {
       // Use raw SQL to avoid JSON path issues
-      const webMessageInfo = (await this.prismaRepository.$queryRaw`
+      let webMessageInfo = (await this.prismaRepository.$queryRaw`
         SELECT * FROM "Message"
         WHERE "instanceId" = ${this.instanceId}
         AND "key"->>'id' = ${key.id}
       `) as proto.IWebMessageInfo[];
+
+      // Pedido do proprio Baileys (retry e mensagem-pai): so a mensagem do mesmo lado e da mesma conversa.
+      if (fromBaileys) {
+        webMessageInfo = webMessageInfo.filter((row) => isSameMessageKey(row.key as any, key as any));
+      }
 
       if (full) {
         return webMessageInfo[0];
@@ -669,11 +676,14 @@ export class BaileysStartupService extends ChannelStartupService {
       printQRInTerminal: false,
       auth: {
         creds: this.instance.authState.state.creds,
-        keys: makeCacheableSignalKeyStore(this.instance.authState.state.keys, P({ level: 'error' }) as any),
+        keys: makeCacheableSignalKeyStore(
+          withoutMessageSecrets(this.instance.authState.state.keys),
+          P({ level: 'error' }) as any,
+        ),
       },
       msgRetryCounterCache: this.msgRetryCounterCache,
       generateHighQualityLinkPreview: true,
-      getMessage: async (key) => (await this.getMessage(key)) as Promise<proto.IMessage>,
+      getMessage: async (key) => (await this.getMessage(key, false, true)) as Promise<proto.IMessage>,
       ...browserOptions,
       markOnlineOnConnect: this.localSettings.alwaysOnline,
       retryRequestDelayMs: 350,

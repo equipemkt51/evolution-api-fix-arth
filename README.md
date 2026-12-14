@@ -5,7 +5,7 @@ Este é um fork do [Evolution API](https://github.com/EvolutionAPI/evolution-api
 > Documentação original do projeto: [doc.evolution-api.com](https://doc.evolution-api.com)
 > Fork do Manager (frontend): [evolution-manager-v2](./evolution-manager-v2)
 
-> Fork da MKT51 ([equipemkt51](https://github.com/equipemkt51)) sobre o [arTiwnl/revolution-api](https://github.com/arTiwnl/revolution-api) (antigo `arTiwnl/evolution-api-fix`), com Baileys 7.1.1, imagem própria, identidade visual MKT51 e link de conexão para o cliente.
+> Fork da MKT51 ([equipemkt51](https://github.com/equipemkt51)) sobre o [arTiwnl/revolution-api](https://github.com/arTiwnl/revolution-api) (antigo `arTiwnl/evolution-api-fix`), com Baileys 7.2.2, imagem própria, identidade visual MKT51 e link de conexão para o cliente.
 
 ## Imagem Docker
 
@@ -54,11 +54,15 @@ A rota que recebe eventos do Chatwoot (`POST /chatwoot/webhook/:instanceName`) n
 ### 🟠 Alto impacto
 
 #### 3. Baileys desatualizado (5 versões atrás, incluindo correção de segurança)
-Atualizado de `7.0.0-rc.9` para `7.0.0-rc14`, depois para a estável `7.0.0` e, no fork da MKT51, para **`7.1.1`**. No caminho:
+Atualizado de `7.0.0-rc.9` para `7.0.0-rc14`, depois para a estável `7.0.0` e, no fork da MKT51, para `7.1.1` e depois **`7.2.2`**. No caminho:
 - **rc12** trouxe correção de uma vulnerabilidade de segurança (advisory `GHSA-qvv5-jq5g-4cgg`).
 - **rc13** corrigiu um bug em que o campo `fromMe` das mensagens vinha errado.
 - As versões 7.0.x dependiam de um pacote nativo (`whatsapp-rust-bridge`) que é ESM-only e quebrava em projetos CommonJS como este; um script de `postinstall` (`scripts/fix-whatsapp-rust-bridge-exports.js`) ajustava o `exports` do pacote.
 - A **7.1.1** trocou esse pacote pelo `@whiskeysockets/baileys-core` e carrega com `require` sem ajuste. O script de `postinstall` continua no projeto, mas não faz nada quando o pacote antigo não está instalado.
+- A **7.2.2** corrige uma falha de segurança (advisory no repositório do Baileys) e traz 20+ correções de conexão e reenvio. Duas adaptações no fork:
+  - **Segredos de mensagem não são gravados no armazenamento de sessão.** O 7.2 guarda o `messageSecret` de cada mensagem no tipo de chave `message-secret`, sem prazo; aqui cada chave vira um arquivo (ou campo no Redis), então cresceria sem limite. O Evolution já guarda as mensagens no banco com o segredo, e o Baileys cai no `getMessage` quando não acha o segredo salvo (`src/utils/without-message-secrets.ts`).
+  - **`getMessage` pedido pelo Baileys confere lado e conversa** (`src/utils/baileys-message-key.ts`): no reenvio a pedido do contato, só volta a mensagem com o mesmo `fromMe` e da mesma conversa (forma LID ou número). Antes a busca era só pelo id.
+  - Também muda: "conflito" de sessão que não seja substituição (ex.: aparelho removido no celular) agora fecha a instância (401) em vez de reconectar em loop.
 
 #### 4. Reconexão sem backoff podia gerar rate-limit do WhatsApp
 **Arquivo:** `src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts`
@@ -164,7 +168,7 @@ Arquivos de `evolution-manager-v2/public/` saem com o mesmo caminho (ex.: `publi
 
 Em dezembro de 2026 o fork recebeu as mudanças do [arTiwnl/revolution-api](https://github.com/arTiwnl/revolution-api) (merge do remote `upstream`), sem a marca "Revolution":
 
-- **Baileys 7.1.1** (item 3).
+- **Baileys 7.1.1** (item 3), depois 7.2.2.
 - **Código-fonte do Manager publicado** em `evolution-manager-v2` (antes era só um ponteiro de submódulo, sem o código; o que ia para a imagem era o compilado em `manager/dist`).
 - **Documentação da API em `/docs`** (Swagger, com o JSON em `/docs/openapi.json`). Para desligar: `SERVER_DISABLE_DOCS=true`.
 - **Telemetria desligada por padrão** (`TELEMETRY_ENABLED=false`).
