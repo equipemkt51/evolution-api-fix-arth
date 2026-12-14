@@ -1,0 +1,156 @@
+# Robo do Baileys: todo dia ve se saiu versao nova no npm. Se saiu, atualiza numa branch,
+# roda testes, tipos e build, monta a imagem, sobe a API com um Postgres de teste (tem de
+# gerar QR) e abre um pull request para alguem aprovar. Nao mexe na producao: aprovar o PR
+# (merge na main) gera a imagem :mkt51, e o deploy no Portainer continua manual.
+# Para testar de novo uma versao, apague a branch bot/baileys-<versao>.
+name: Baileys update (robo)
+
+on:
+  schedule:
+    - cron: "0 11 * * *" # 08:00 em Brasilia
+  workflow_dispatch:
+    inputs:
+      simular:
+        description: "Simular: roda tudo com a versao atual, sem criar branch nem PR"
+        type: boolean
+        default: false
+
+concurrency:
+  group: baileys-update
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  update:
+    name: Verifica e prepara
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Install Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24.x
+
+      - name: Versao nova?
+        id: ver
+        env:
+          SIMULAR: ${{ inputs.simular }}
+        run: |
+          ATUAL=$(node -p "require('./package-lock.json').packages['node_modules/baileys'].version")
+          NOVA=$(npm view baileys version)
+          BRANCH="bot/baileys-$NOVA"
+          {
+            echo "atual=$ATUAL"
+            echo "nova=$NOVA"
+            echo "branch=$BRANCH"
+          } >> "$GITHUB_OUTPUT"
+          MAIOR=$(printf '%s\n%s\n' "$ATUAL" "$NOVA" | sort -V | tail -1)
+          if [ "$SIMULAR" = "true" ]; then
+            echo "Simulacao com baileys $NOVA (sem branch nem PR)."
+            echo "seguir=true" >> "$GITHUB_OUTPUT"
+          elif [ "$ATUAL" = "$NOVA" ] || [ "$MAIOR" != "$NOVA" ]; then
+            echo "Baileys em dia ($ATUAL)."
+            echo "seguir=false" >> "$GITHUB_OUTPUT"
+          elif git ls-remote --exit-code --heads origin "$BRANCH" >/dev/null; then
+            echo "A branch $BRANCH ja existe: a versao $NOVA ja foi preparada."
+            echo "seguir=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "Nova versao: $ATUAL -> $NOVA"
+            echo "seguir=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Atualiza o Baileys
+        if: steps.ver.outputs.seguir == 'true'
+        env:
+          NOVA: ${{ steps.ver.outputs.nova }}
+        run: |
+          npm ci
+          npm install --save "baileys@^$NOVA"
+          test "$(node -p "require('./package-lock.json').packages['node_modules/baileys'].version")" = "$NOVA"
+
+      - name: Testes, tipos e build
+        if: steps.ver.outputs.seguir == 'true'
+        run: |
+          npx tsx --test test/*.test.ts
+          DATABASE_PROVIDER=postgresql npm run db:generate
+          npx tsc --noEmit
+          npm run build
+
+      - name: Imagem e teste de subida
+        if: steps.ver.outputs.seguir == 'true'
+        id: subida
+        env:
+          NOVA: ${{ steps.ver.outputs.nova }}
+        run: |
+          docker build -t evolution-api:bot .
+          docker run --rm --entrypoint node evolution-api:bot -e "require('baileys'); console.log('baileys carrega com require')"
+          docker network create bot
+          docker run -d --name pg --network bot --network-alias postgres \
+            -e POSTGRES_PASSWORD=teste -e POSTGRES_DB=evolution postgres:16-alpine
+          sleep 10
+          KEY=$(openssl rand -hex 16)
+          docker run -d --name api --network bot -p 127.0.0.1:8080:8080 \
+            -e SERVER_URL=http://localhost:8080 -e DATABASE_PROVIDER=postgresql \
+            -e "DATABASE_CONNECTION_URI=postgresql://postgres:teste@postgres:5432/evolution?schema=evolution_api" \
+            -e CACHE_REDIS_ENABLED=false -e CACHE_LOCAL_ENABLED=true \
+            -e "AUTHENTICATION_API_KEY=$KEY" evolution-api:bot
+          for i in $(seq 1 36); do curl -sf http://localhost:8080/ >/dev/null && break; sleep 5; done
+          curl -sf http://localhost:8080/ > "$RUNNER_TEMP/raiz.json"
+          node -e "const j=require(process.argv[1]); if (j.baileysVersion?.current !== process.env.NOVA) { console.error(j); process.exit(1) }" "$RUNNER_TEMP/raiz.json"
+          curl -sf -X POST http://localhost:8080/instance/create -H "apikey: $KEY" -H 'Content-Type: application/json' \
+            -d '{"instanceName":"bot","integration":"WHATSAPP-BAILEYS","qrcode":true}' > /dev/null
+          QR=nao
+          for i in $(seq 1 12); do
+            if curl -sf http://localhost:8080/instance/connect/bot -H "apikey: $KEY" | grep -q '"base64":"data:image'; then QR=sim; break; fi
+            sleep 5
+          done
+          echo "qr=$QR" >> "$GITHUB_OUTPUT"
+          ERROS=$(docker logs api 2>&1 | grep -cE ' ERROR |Unhandled|TypeError' || true)
+          echo "erros=$ERROS" >> "$GITHUB_OUTPUT"
+          docker logs api 2>&1 | tail -40
+
+      - name: Abre o pull request
+        if: steps.ver.outputs.seguir == 'true' && inputs.simular != true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ATUAL: ${{ steps.ver.outputs.atual }}
+          NOVA: ${{ steps.ver.outputs.nova }}
+          BRANCH: ${{ steps.ver.outputs.branch }}
+          QR: ${{ steps.subida.outputs.qr }}
+          ERROS: ${{ steps.subida.outputs.erros }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$BRANCH"
+          git add package.json package-lock.json
+          git commit -m "chore(deps): baileys $NOVA"
+          git push origin "$BRANCH"
+
+          NOTAS=$(gh release view "v$NOVA" -R WhiskeySockets/Baileys --json body --jq .body 2>/dev/null || echo "(sem notas no GitHub)")
+          if [ "$QR" = "sim" ]; then QR_TXT="sim"; else QR_TXT="NAO (pode ser so a rede do GitHub; conferir antes de aprovar)"; fi
+          CORPO="$RUNNER_TEMP/corpo.md"
+          {
+            echo "Baileys **$ATUAL -> $NOVA**, preparado pelo robo."
+            echo
+            echo "Testes feitos aqui:"
+            echo "- testes do fork, tipos e build: ok"
+            echo "- imagem montada, baileys carrega com require: ok"
+            echo "- API subiu com Postgres de teste e informa baileys $NOVA: ok"
+            echo "- gerou QR: $QR_TXT"
+            echo "- linhas de erro no log: $ERROS"
+            echo
+            echo "Antes de aprovar, ler as notas: mudanca no armazenamento de sessao (novos tipos de chave), no getMessage ou nos codigos de desconexao pede ajuste no codigo."
+            echo
+            echo "Aprovar (merge) gera a imagem :mkt51. Depois e preciso atualizar a stack evo-2 no Portainer com re-pull."
+            echo
+            echo "## Notas da versao"
+            echo
+            echo "$NOTAS"
+          } > "$CORPO"
+          gh pr create --base main --head "$BRANCH" --title "chore(deps): baileys $ATUAL -> $NOVA" --body-file "$CORPO"

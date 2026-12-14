@@ -9,6 +9,7 @@ on:
     paths-ignore:
       - "**.md"
       - "*.example"
+      - ".github/workflows/baileys_update.yml"
   workflow_dispatch:
 
 concurrency:
